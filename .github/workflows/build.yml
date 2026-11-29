@@ -101,8 +101,8 @@ jobs:
           _mod = module_from_spec(_spec)
           _spec.loader.exec_module(_mod)
           _Base = type(_mod.recipe)
-
-          _old = str(_Base.version)
+          
+          _old = str(_mod.recipe.version)
           _new = re.sub(r"\d+\.\d+(\.\d+)?", PIN, _old, count=1)
           info("[maya] ffmpeg version " + _old + " -> " + _new)
 
