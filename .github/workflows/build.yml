@@ -1,4 +1,4 @@
-# 28 NOVEMBER 10:00
+# 29 Nov 9:00
 name: Build Maya APK
 
 on:
@@ -79,105 +79,6 @@ jobs:
             ~/.android
           key: buildozer-${{ runner.os }}-v1
 
-      - name: Add the FFmpeg fix recipes (for the video background)
-        run: |
-          set -euo pipefail
-          mkdir -p "$APP_DIR/p4a-recipes/ffmpeg" "$APP_DIR/p4a-recipes/ffpyplayer"
-          cat > "$APP_DIR/p4a-recipes/ffmpeg/__init__.py" <<'MAYA_FFMPEG_EOF'
-          # Maya local recipe: build FFmpeg 7.x instead of 8.x.
-          # FFmpeg 8 removed avfft.h, which ffpyplayer still needs.
-          import os
-          import re
-          from importlib.util import module_from_spec, spec_from_file_location
-
-          import pythonforandroid
-          from pythonforandroid.logger import info
-
-          PIN = "7.1.1"
-
-          _path = os.path.join(os.path.dirname(pythonforandroid.__file__),
-                               "recipes", "ffmpeg", "__init__.py")
-          _spec = spec_from_file_location("maya_builtin_ffmpeg", _path)
-          _mod = module_from_spec(_spec)
-          _spec.loader.exec_module(_mod)
-          _Base = type(_mod.recipe)
-          
-          _old = str(_mod.recipe.version)
-          _new = re.sub(r"\d+\.\d+(\.\d+)?", PIN, _old, count=1)
-          info("[maya] ffmpeg version " + _old + " -> " + _new)
-
-
-          class MayaFFMpegRecipe(_Base):
-              name = "ffmpeg"
-              version = _new
-
-              def get_recipe_dir(self):
-                  # keep using the original recipe's patch files
-                  return os.path.dirname(_path)
-
-
-          recipe = MayaFFMpegRecipe()
-          MAYA_FFMPEG_EOF
-          cat > "$APP_DIR/p4a-recipes/ffpyplayer/__init__.py" <<'MAYA_FFPYPLAYER_EOF'
-          # Maya local recipe: safety patch for ffpyplayer + newer FFmpeg.
-          # Points the unused avfft.h include at a header that always exists.
-          import os
-          from importlib.util import module_from_spec, spec_from_file_location
-
-          import pythonforandroid
-          from pythonforandroid.logger import info
-
-          _path = os.path.join(os.path.dirname(pythonforandroid.__file__),
-                               "recipes", "ffpyplayer", "__init__.py")
-          _spec = spec_from_file_location("maya_builtin_ffpyplayer", _path)
-          _mod = module_from_spec(_spec)
-          _spec.loader.exec_module(_mod)
-          _Base = type(_mod.recipe)
-
-          OLD = "libavcodec/avfft.h"
-          NEW = "libavcodec/avcodec.h"
-
-
-          def _fix(root):
-              count = 0
-              for folder, _dirs, files in os.walk(root):
-                  for name in files:
-                      if not name.endswith((".pxi", ".pyx", ".pxd", ".c", ".h")):
-                          continue
-                      path = os.path.join(folder, name)
-                      try:
-                          with open(path, encoding="utf-8", errors="surrogateescape") as f:
-                              text = f.read()
-                          if OLD not in text:
-                              continue
-                          with open(path, "w", encoding="utf-8", errors="surrogateescape") as f:
-                              f.write(text.replace(OLD, NEW))
-                          count += 1
-                      except OSError:
-                          pass
-              return count
-
-
-          class MayaFFPyPlayerRecipe(_Base):
-              name = "ffpyplayer"
-              version = _Base.version
-
-              def get_recipe_dir(self):
-                  return os.path.dirname(_path)
-
-              def prebuild_arch(self, arch):
-                  super().prebuild_arch(arch)
-                  try:
-                      n = _fix(self.get_build_dir(arch.arch))
-                      info("[maya] ffpyplayer: patched avfft.h include in " + str(n) + " file(s)")
-                  except Exception as e:
-                      info("[maya] ffpyplayer patch skipped: " + repr(e))
-
-
-          recipe = MayaFFPyPlayerRecipe()
-          MAYA_FFPYPLAYER_EOF
-          ls -R "$APP_DIR/p4a-recipes"
-
       - name: Build the APK
         working-directory: ${{ steps.project.outputs.app_dir }}
         run: |
@@ -187,7 +88,7 @@ jobs:
 
           ls -lah bin/*.apk
 
-      - name: Copy the APK into the repo
+      - name: Copy the APK
         run: |
           set -euo pipefail
 
@@ -221,19 +122,4 @@ jobs:
           path: apk/*.apk
           if-no-files-found: error
           retention-days: 30
-
-      - name: Commit the APK to the repo
-        run: |
-          set -euo pipefail
-
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
-          git add apk/
-
-          if git diff --cached --quiet; then
-            echo "APK is unchanged, nothing to commit."
-          else
-            git commit -m "Build Maya APK [skip ci]"
-            git push
-          fi
+          
