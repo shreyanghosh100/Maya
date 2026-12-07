@@ -1,4 +1,4 @@
-# 5 december 9:00
+# 7 December 5:00
 name: Build Maya APK
 
 on:
@@ -11,7 +11,7 @@ permissions:
   contents: write
 
 env:
-  DRIVE_FOLDER_URL: https://drive.google.com/drive/folders/18Yr9x3AuPK7bxG9DolkRIBkPWA8emONu
+  DRIVE_FOLDER_URL: https://drive.google.com/drive/folders/1CSgGOVhjzDlzWUkWZbj0bXnvbaw82_4t
 
 jobs:
   build:
